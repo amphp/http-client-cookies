@@ -8,6 +8,8 @@ use function Amp\Dns\normalizeName;
 /** @internal */
 final class PublicSuffixList
 {
+    private const RULES_PER_PATTERN = 256;
+
     private static bool $initialized = false;
     private static array $suffixPatterns;
     private static array $exceptionPatterns;
@@ -46,6 +48,8 @@ final class PublicSuffixList
 
         $exceptions = [];
         $rules = [];
+        $patterns = [];
+        $buildPattern = static fn (array $rules): string => '(^(?:' . \implode('|', $rules) . ')$)i';
 
         foreach ($lines as $line) {
             if (\trim($line) === '') {
@@ -63,6 +67,10 @@ final class PublicSuffixList
                     $exceptions[] = self::toRegex(\substr($rule, 1), true);
                 } else {
                     $rules[] = self::toRegex($rule, false);
+                    if (\count($rules) === self::RULES_PER_PATTERN) {
+                        $patterns[] = $buildPattern($rules);
+                        $rules = [];
+                    }
                 }
             } catch (InvalidNameException $e) {
                 // ignore IDN rules if no IDN support is available
@@ -70,13 +78,12 @@ final class PublicSuffixList
             }
         }
 
-        self::$exceptionPatterns = \array_map(static function ($list) {
-            return '(^(?:' . \implode('|', $list) . ')$)i';
-        }, \array_chunk($exceptions, 256));
+        if ($rules) {
+            $patterns[] = $buildPattern($rules);
+        }
 
-        self::$suffixPatterns = \array_map(static function ($list) {
-            return '(^(?:' . \implode('|', $list) . ')$)i';
-        }, \array_chunk($rules, 256));
+        self::$exceptionPatterns = \array_map($buildPattern, \array_chunk($exceptions, self::RULES_PER_PATTERN));
+        self::$suffixPatterns = $patterns;
     }
 
     /**

@@ -7,6 +7,12 @@ use PHPUnit\Framework\TestCase;
 
 class PublicSuffixListTest extends TestCase
 {
+    public function testSuffixInLastBatch(): void
+    {
+        $this->assertTrue(PublicSuffixList::isPublicSuffix('enterprisecloud.nu'));
+        $this->assertFalse(PublicSuffixList::isPublicSuffix('example.enterprisecloud.nu'));
+    }
+
     /**
      * @dataProvider provideTestData
      * @requires extension intl
